@@ -1,0 +1,51 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isResumeDoc() {
+      return request.resource.contentType in [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ];
+    }
+
+    // Fotos de perfil de trabajadores o logotipos de empresas
+    match /avatars/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId)
+        && isImage()
+        && request.resource.size <= 2 * 1024 * 1024;
+      allow delete: if isOwner(userId);
+    }
+
+    match /company-logos/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId)
+        && isImage()
+        && request.resource.size <= 2 * 1024 * 1024;
+      allow delete: if isOwner(userId);
+    }
+
+    // Currículums privados (solo el propietario o usuarios autenticados con enlace autorizado)
+    match /resumes/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId)
+        && isResumeDoc()
+        && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isOwner(userId);
+    }
+  }
+}
